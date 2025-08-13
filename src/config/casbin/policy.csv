@@ -1,0 +1,7 @@
+p, admin, /*, (GET)|(POST)|(PUT)
+p, user, /todo/create, POST
+p, user, /todo/details/:id, GET
+p, superuser, /todo/update/:id, PUT
+p, superuser, /todo/all, GET
+g, superuser, user
+g, superadmin, admin

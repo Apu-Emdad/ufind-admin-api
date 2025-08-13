@@ -1,0 +1,74 @@
+version: '3'
+
+services:
+    main_app:
+        container_name: scinest-api-main
+        image: scinest-api-main:prod-1.0.0
+        env_file:
+            - ./.env.prod
+        build:
+            context: .
+            dockerfile: ./dockerfiles/prod/Dockerfile
+        command: /start-main
+        ports:
+            - "${APP_PORT}:${APP_PORT}"
+        expose:
+            - '${APP_PORT}'
+        # extra_hosts:
+        #     - "host.docker.internal:host-gateway"
+        logging:
+            driver: "json-file"
+            options:
+                max-size: "100m"
+                max-file: "20"
+        networks:
+            - scinest_network
+        restart: always
+
+    mysql_db:
+        container_name: mysql_db
+        image: 'mysql:8'
+        cap_add:
+            - SYS_NICE
+        env_file:
+            - ./.env.prod
+        ports:
+            - '33360:3306'
+        expose:
+            - '33360'
+        stdin_open: true
+        tty: true
+        volumes:
+            - 'db_data:/var/lib/mysql'
+        restart: always
+        command: --default-authentication-plugin=mysql_native_password --skip-log-bin=1 --disable-log-bin=1
+        networks:
+            - scinest_network
+        environment:
+            MYSQL_ROOT_PASSWORD: '${DATABASE_PASSWORD}'
+            MYSQL_DATABASE: '${DATABASE_NAME}'
+            MYSQL_USER: '${DATABASE_USERNAME}'
+            MYSQL_PASSWORD: '${DATABASE_PASSWORD}'
+
+    nginx:
+        container_name: scinest-nginx
+        image: scinest-nginx-main
+        restart: always
+        build: ./nginx
+        depends_on:
+            - mysql_db
+            - main_app
+        networks:
+            - scinest_network
+        ports:
+            - "4008:4008"
+        expose:
+            - "4008"
+
+volumes:
+  db_data: null
+
+networks:
+    scinest_network:
+    scinest_shared:
+        external: false

@@ -1,0 +1,10 @@
+#Ignore file
+/dist
+/node_modules
+
+#Ignore logs directory
+logs/
+
+#Ignore the git and cache folders
+.git
+.cache

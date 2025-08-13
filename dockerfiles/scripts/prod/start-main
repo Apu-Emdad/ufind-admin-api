@@ -1,0 +1,4 @@
+#!/bin/sh
+
+cd /app/dist/src
+npm start

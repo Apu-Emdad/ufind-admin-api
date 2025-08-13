@@ -1,0 +1,29 @@
+version: '3'
+
+services:
+    main_app: &main_app
+        image: scinest-api-main
+        env_file:
+            - ./.env.dev
+        build:
+            context: .
+            dockerfile: ./dockerfiles/dev/Dockerfile
+        command: /start-main
+        ports:
+            - "${APP_PORT}:${APP_PORT}"
+        logging:
+            driver: "json-file"
+            options:
+                max-size: "100m"
+                max-file: "20"
+        networks:
+            - scinest_network
+        volumes:
+            - .:/app
+            - /app/node_modules
+        restart: always
+
+networks:
+    scinest_network:
+    scinest_shared:
+        external: true

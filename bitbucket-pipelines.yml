@@ -1,0 +1,96 @@
+image: ubuntu:20.04
+
+pipelines:
+  default:
+    - step:
+        name: Deploy to Server U-Find Admin Api
+        deployment: implement-new-entity-2-12-2024
+        size: 2x
+        caches:
+          - node
+        services:
+          - mysql
+          - redis
+        script:
+          # Step 1: Update and Install Required Libraries
+          - echo "Updating and installing required libraries"
+          - apt-get update -y
+          - apt-get upgrade -y
+          - apt-get install -y curl build-essential libssl-dev libffi-dev python3-dev libc6 libc6-dev libstdc++6 openssh-client mysql-client redis-tools
+
+          # Step 3: Install NVM and Node.js
+          - echo "Install NVM and Node.js"
+          - curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.5/install.sh | bash
+          - export NVM_DIR="$HOME/.nvm"
+          - . "$NVM_DIR/nvm.sh"
+          - nvm install 18.18.0
+          - nvm use 18.18.0
+          - npm install
+
+          # Step 4: Configure Environment
+          - echo "Setting up environment variables"
+          - cp .env.example .env
+          - sed -i "s/DB_HOST=.*/DB_HOST=127.0.0.1/" .env
+          - sed -i "s/DB_PORT=.*/DB_PORT=3306/" .env
+          - sed -i "s/DB_USERNAME=.*/DB_USERNAME=root/" .env
+          - sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=root_password/" .env
+          - sed -i "s/DB_DATABASE=.*/DB_DATABASE=ufind/" .env
+
+          - sed -i "s/REDIS_HOST=.*/REDIS_HOST=127.0.0.1/" .env
+          - sed -i "s/REDIS_PORT=.*/REDIS_PORT=6379/" .env
+          - sed -i "s/REDIS_PASSWORD=.*/REDIS_PASSWORD=password/" .env
+          - sed -i "s/CACHE_TTL=.*/CACHE_TTL=3600/" .env
+
+          # Step 5: Upload and Import the Database
+          - echo "Uploading and importing the database"
+          - mysql -h 127.0.0.1 -P 3306 -u root -proot_password ufind < ufind.sql
+
+          # Step 6: Check Redis connection
+          - echo "Checking Redis connection"
+          - redis-cli -h 127.0.0.1 -p 6379 ping
+
+          # Step 7: Run lint to check code quality
+          - echo "Run lint"
+          - export NODE_OPTIONS="--max-old-space-size=4096" 
+          - npm run lint
+
+          # Step 8: Run e2e test
+          - echo "Run e2e"
+          - npm run test:e2e
+
+          # Step 2: Set up SSH key
+          - echo "Set up SSH key"
+          - mkdir -p ~/.ssh
+          - echo "$SSH_PRIVATE_KEY_SUCHANA_02" > ~/.ssh/id_ed25519
+          - chmod 600 ~/.ssh/id_ed25519
+          - ssh-keyscan -H $SSH_HOST_SUCHANA_02 >> ~/.ssh/known_hosts
+
+          # Step 9: Deploy to the server
+          - echo "Deploy to server"
+          - |
+            ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=no $SSH_USER_SUCHANA_02@$SSH_HOST_SUCHANA_02 << 'EOF'
+              cd /var/www/nestjs-project/ufind-admin-api || exit
+              git pull origin implement-new-entity-2-12-2024
+              source ~/.nvm/nvm.sh
+              nvm use 18.18.0
+              node -v
+              npm install
+              npm run build
+              pm2 reload ufind-admin-api
+            EOF
+
+definitions:
+  services:
+    mysql:
+      image: mysql:5.7
+      environment:
+        MYSQL_ROOT_PASSWORD: root_password
+        MYSQL_DATABASE: ufind
+    redis:
+      image: redis:6.2
+      environment:
+        REDIS_PASSWORD: password
+      command: ["redis-server", "--requirepass", "password"]
+
+caches:
+  node: ~/.npm
